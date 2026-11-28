@@ -18,8 +18,7 @@ function SubthreadComposer({ subPath }: PluginNavPanelProps) {
   const [parent, setParent] = useState<ParentInfo | null>(null);
   const [error, setError] = useState<string | null>(null);
   const fromRoute = subPath.split("/").filter(Boolean)[0] ?? "";
-  const stored = typeof window === "undefined" ? "" : window.localStorage.getItem("subthread:parent") ?? "";
-  const parentThreadId = fromRoute || stored || context.threadId || "";
+  const parentThreadId = fromRoute || context.threadId || "";
 
   useEffect(() => {
     if (!parentThreadId) return;
@@ -58,7 +57,6 @@ function SubthreadComposer({ subPath }: PluginNavPanelProps) {
           setError(null);
           try {
             const result = await rpc.create({ request, parentThreadId });
-            if (typeof window !== "undefined") window.localStorage.removeItem("subthread:parent");
             navigate.toThread(result.threadId);
           } catch (e) {
             setError(e instanceof Error ? e.message : "Failed to create subthread");
@@ -93,10 +91,7 @@ export default definePluginApp((app) => {
     }) => ({
       label: "New subthread",
       icon: "MessageSquarePlus",
-      run: () => {
-        if (typeof window !== "undefined") window.localStorage.setItem("subthread:parent", thread.id);
-        navigate.toPluginPanel("new", { subPath: thread.id });
-      },
+      run: () => navigate.toPluginPanel("new", { subPath: thread.id }),
     }),
   });
 });
