@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   definePluginApp,
   experimental_NewThreadComposer,
@@ -8,36 +8,44 @@ import {
 } from "@get-bb/plugin-sdk/app";
 import type { rpcContract } from "./server";
 
-type Parent = {
-  parentThreadId: string;
-  projectId: string;
-  sectionId: string | null;
-};
-
-function decodeParent(subPath: string): Parent | null {
-  try {
-    return JSON.parse(decodeURIComponent(subPath)) as Parent;
-  } catch {
-    return null;
-  }
-}
+type ParentInfo = { projectId: string; sectionId: string | null };
 
 function SubthreadComposer({ subPath }: PluginNavPanelProps) {
   const rpc = useRpc<typeof rpcContract>();
   const navigate = useBbNavigate();
+  const [parent, setParent] = useState<ParentInfo | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const parent = decodeParent(subPath);
+  const parentThreadId = subPath.split("/").filter(Boolean)[0] ?? "";
 
-  if (!parent) {
+  useEffect(() => {
+    if (!parentThreadId) return;
+    let alive = true;
+    setError(null);
+    setParent(null);
+    rpc
+      .parentInfo({ threadId: parentThreadId })
+      .then((info) => {
+        if (alive) setParent(info);
+      })
+      .catch((e) => {
+        if (alive) setError(e instanceof Error ? e.message : "Parent thread not found");
+      });
+    return () => {
+      alive = false;
+    };
+  }, [rpc, parentThreadId]);
+
+  if (!parentThreadId) {
     return <div style={{ padding: 16 }}>Open this page from a thread’s “New subthread” action.</div>;
   }
+  if (error) return <div style={{ padding: 16, color: "#f88" }}>{error}</div>;
+  if (!parent) return <div style={{ padding: 16 }}>Loading parent thread…</div>;
 
   return (
     <div style={{ display: "flex", flexDirection: "column", height: "100%", padding: 12 }}>
       <div style={{ marginBottom: 8, fontSize: 13, opacity: 0.75 }}>
-        New subthread · parent {parent.parentThreadId}
+        New subthread · parent {parentThreadId}
       </div>
-      {error && <div style={{ color: "#f88", marginBottom: 8 }}>{error}</div>}
       <experimental_NewThreadComposer
         defaultProjectId={parent.projectId}
         layout="contained"
@@ -45,7 +53,7 @@ function SubthreadComposer({ subPath }: PluginNavPanelProps) {
         onSubmit={async (request) => {
           setError(null);
           try {
-            const result = await rpc.create({ request, ...parent });
+            const result = await rpc.create({ request, parentThreadId });
             navigate.toThread(result.threadId);
           } catch (e) {
             setError(e instanceof Error ? e.message : "Failed to create subthread");
@@ -75,19 +83,12 @@ export default definePluginApp((app) => {
       thread,
       navigate,
     }: {
-      thread: { id: string; projectId: string; sectionId: string | null };
+      thread: { id: string };
       navigate: { toPluginPanel: (path: string, options?: { subPath?: string }) => void };
     }) => ({
       label: "New subthread",
       icon: "MessageSquarePlus",
-      run: () => {
-        const parent: Parent = {
-          parentThreadId: thread.id,
-          projectId: thread.projectId,
-          sectionId: thread.sectionId ?? null,
-        };
-        navigate.toPluginPanel("new", { subPath: encodeURIComponent(JSON.stringify(parent)) });
-      },
+      run: () => navigate.toPluginPanel("new", { subPath: thread.id }),
     }),
   });
 });
