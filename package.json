@@ -1,0 +1,27 @@
+{
+  "name": "bb-plugin-subthread",
+  "version": "0.1.0",
+  "type": "module",
+  "engines": {
+    "bb": ">=0.43",
+    "bbPluginSdk": ">=0.4.87"
+  },
+  "bb": {
+    "name": "New Subthread",
+    "description": "Adds a sidebar thread action that opens the normal new-thread composer and creates the thread as a linked child of the selected thread.",
+    "branding": {
+      "icon": "GitBranchPlus"
+    },
+    "server": "./server.ts",
+    "app": "./app.tsx"
+  },
+  "dependencies": {
+    "zod": "^4.3.6"
+  },
+  "devDependencies": {
+    "@get-bb/plugin-sdk": "0.4.87",
+    "@types/node": "^22.0.0",
+    "@types/react": "^19.0.0",
+    "typescript": "^5.7.0"
+  }
+}
